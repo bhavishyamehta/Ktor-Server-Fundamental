@@ -1,11 +1,26 @@
 package com.example.plugins
 
+import io.ktor.http.HttpStatusCode
 import io.ktor.resources.Resource
 import io.ktor.server.application.*
+import io.ktor.server.request.receive
+import io.ktor.server.request.receiveChannel
+import io.ktor.server.request.receiveNullable
+import io.ktor.server.request.receiveStream
+import io.ktor.server.request.receiveText
 import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import io.ktor.util.cio.writeChannel
+import io.ktor.utils.io.copyAndClose
+import io.ktor.utils.io.copyTo
+import io.ktor.utils.io.jvm.javaio.copyTo
+import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readText
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.io.FileOutputStream
 
 fun Application.configureRouting() {
     routing {
@@ -13,48 +28,55 @@ fun Application.configureRouting() {
             call.respondText("Hello World!")
         }
 
-        get("/blogs/{id}") {
-            val id = call.parameters["id"]
-            val q1 = call.queryParameters["q1"]
-            val q2 = call.queryParameters["q2"]
-            call.respondText("blogs created with id: $id with q1: $q1 and q2: $q2")
+        post("greet") {
+            val text = call.receiveText()
+            call.respondText("Hello $text!")
         }
 
-        get(Regex(".+/test")) {
-            call.respondText("this is test end point")
+        post("channel") {
+            val channel = call.receiveChannel()
+            val text = channel.readRemaining().readText()
+            call.respondText(text)
         }
 
+        post("upload") {
+            val file = File("uploads/sample2.jpg").apply {
+                parentFile?.mkdirs()
+            }
 
-        // api/v1/users
-        // api/v2/users
-        // api/v3/users
+            //Method 1
+//            val byteArray = call.receive<ByteArray>()
+//            file.writeBytes(byteArray)
 
-        get(Regex("/api(?<apiVersion>v[1-3])/users")) {
-            val version = call.pathParameters["apiVersion"]
-            call.respondText("version is $version")
+
+            // Method 2
+//            val stream = call.receiveStream()
+//            FileOutputStream(file).use { outputStream ->
+//                stream.copyTo(outputStream)
+//            }
+
+
+            //Method 3
+            val channel = call.receiveChannel()
+            channel.copyAndClose(file.writeChannel())
+
+
+            call.respondText("Upload successful!")
         }
 
+        post("product") {
+            val product = call.receiveNullable<Product>() ?: return@post call.respond(HttpStatusCode.BadRequest)
 
-        get<Blogs> { blogs ->
-            val sort = blogs.sort
-            call.respondText { "blogs created with $sort" }
-        }
-
-        delete<Blogs.Blog> { blog ->
-            val sort = blog.parent.sort
-            val id = blog.id
-            call.respondText { "blog deleted with id: $id and parent deleted: $sort" }
+            call.respond(product)
         }
 
     }
 }
 
 
-@Resource("Blogs")
-class Blogs(val sort: String? = "new") {
-
-
-    @Resource("/{id}")
-    data class Blog(val parent: Blogs = Blogs(), val id: String)
-
-}
+@Serializable
+data class Product(
+    val name: String,
+    val category: String,
+    val price: Int
+)
