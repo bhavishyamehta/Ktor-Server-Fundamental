@@ -33,50 +33,24 @@ fun Application.configureRouting() {
             call.respondText("Hello World!")
         }
 
-        post("checkout") {
-            val formData = call.receiveParameters()
-            val productId = formData["productId"] ?: ""
-            val quantity = formData["quantity"] ?: ""
-            call.respondText {
-                "order placed successfully: $quantity, with product: $productId"
-            }
-
+        post("message") {
+            val message = call.receive<String>()
+            call.respondText(message)
         }
 
-        post("multipartData"){
-            val data = call.receiveMultipart(formFieldLimit = 1024*1024*100)
-
-            val fields = mutableMapOf<String,MutableList<String>>()
-
-
-            data.forEachPart {part ->
-
-                when(part){
-                    is PartData.FormItem ->{
-                        val key = part.name ?: return@forEachPart
-                        fields.getOrPut(key){ mutableListOf() }.add(part.value)
-                        part.dispose()
-                    }
-                    is PartData.FileItem -> {
-                        val key = part.name ?: return@forEachPart
-                        val fileName = part.originalFileName ?: return@forEachPart
-                        fields.getOrPut(key){ mutableListOf() }.add(fileName)
-
-                        val file = File("uploads/$fileName").apply { parentFile?.mkdirs() }
-                        part.provider().copyAndClose(file.writeChannel())
-                        part.dispose()
-                    }
-                    else -> {}
-                }
-
-            }
-            call.respond("Form fields: $fields")
-
+        post("product") {
+            val product = call.receive<Product>()
+            call.respond(product)
         }
-
-
 
 
     }
 }
+
+@Serializable
+data class Product(
+    val name: String?,
+    val price: Int?,
+    val category: String?
+)
 
