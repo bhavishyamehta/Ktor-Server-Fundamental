@@ -6,6 +6,8 @@ import io.ktor.http.content.forEachPart
 import io.ktor.http.content.streamProvider
 import io.ktor.resources.Resource
 import io.ktor.server.application.*
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveChannel
 import io.ktor.server.request.receiveMultipart
@@ -26,6 +28,7 @@ import io.ktor.utils.io.readText
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.time.Duration.Companion.seconds
 
 fun Application.configureRouting() {
     routing {
@@ -33,24 +36,26 @@ fun Application.configureRouting() {
             call.respondText("Hello World!")
         }
 
-        post("message") {
-            val message = call.receive<String>()
-            call.respondText(message)
+        post("hello") {
+            call.respondText("Hello World!")
         }
 
-        post("product") {
-            val product = call.receive<Product>()
-            call.respond(product)
+        rateLimit(RateLimitName("public")) {
+            post("public") {
+                val requestLeft = call.response.headers["X-RateLimit-Remaining"]
+                call.respondText("$requestLeft request left.")
+            }
         }
 
+        rateLimit(RateLimitName("protected")) {
+            post("protected") {
+                val requestLeft = call.response.headers["X-RateLimit-Remaining"]
+                call.respondText("$requestLeft request left.")
+            }
+        }
 
     }
 }
 
-@Serializable
-data class Product(
-    val name: String?,
-    val price: Int?,
-    val category: String?
-)
+
 

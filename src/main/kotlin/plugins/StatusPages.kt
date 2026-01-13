@@ -1,5 +1,6 @@
 package com.example.plugins
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -14,6 +15,12 @@ import kotlin.to
 
 fun Application.configureStatusPages() {
     install(StatusPages) {
+
+        status(HttpStatusCode.TooManyRequests) {call, code ->
+            val retryAfter = call.response.headers["Retry-After"]
+            call.respondText(text = "status code $code: Too many requests! wait for $retryAfter seconds.")
+
+        }
 
         exception<RequestValidationException> { call, cause ->
             call.respond(HttpStatusCode.BadRequest, mapOf("errors" to cause.reasons))
